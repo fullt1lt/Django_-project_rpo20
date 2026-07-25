@@ -5,4 +5,14 @@
     
     <h2 id="root">{{products}}</h2>
     <h2 id="root">{{title}}</h2>
+    <p>{{color}}</p>
+    <form method="post">
+        {% csrf_token %}
+        <select name="color">
+            <option value="red">red</option>
+            <option value="black">black</option>
+            <option value="blue">Blue</option>
+        </select>
+        <button type="submit">SEnd!</button>
+    </form>
 {% endblock main %}

@@ -2,52 +2,22 @@ from django.shortcuts import render, redirect
 from django.http import HttpResponse
 from django.contrib.auth import login, logout
 from django.contrib.auth.forms import UserCreationForm
-from .models import Product
+from .models import Product, Category
 from .forms import MyForm, CreateProductForm, LoginForm
+from django.views.decorators.cache import cache_page
+from django.utils.decorators import method_decorator
+
 
 from django.views import View
-from django.views.generic import TemplateView
+from django.views.generic import TemplateView, ListView, DetailView
+from django.views.generic.edit import CreateView
 from django.contrib.auth.decorators import login_required, user_passes_test
-
-products_list = [
-    {
-        "id": 1,
-        "title": "Телефон",
-        "description": "Смартфон с хорошей камерой",
-        "price": 35000,
-        "is_stock" : True,
-    },
-    {
-        "id": 2,
-        "title": "Планшет",
-        "description": "Планшет для работы и учёбы",
-        "price": 20000,
-        "is_stock" : True
-    },
-    {
-        "id": 3,
-        "title": "Ноутбук",
-        "description": "Мощный ноутбук для программирования",
-        "price": 70000,
-        "is_stock" : False
-    },
-    {
-        "id": 4,
-        "title": "Монитор",
-        "description": "Монитор с диагональю 27 дюймов",
-        "price": 15000,
-        "is_stock" : True
-    },
-    {
-        "id": 5,
-        "title": "Мышка",
-        "description": "Беспроводная компьютерная мышка",
-        "price": 1500,
-        "is_stock" : False
-    }
-]
+from django.contrib.auth.views import LoginView, LogoutView
+from django.contrib.auth.mixins import LoginRequiredMixin
+from .mixins import AdminRequirementMixin
 
 
+@method_decorator(cache_page(60), name="dispatch")
 class HomePage(TemplateView):
     template_name = "victoria/home.html"
 
@@ -55,8 +25,21 @@ class HomePage(TemplateView):
         context = super().get_context_data(**kwargs)
         context["products"] = Product.objects.all()
         context["title"] = "Супер пупер продукты"
+        context["color"] = self.request.COOKIES.get("color", "red")
         return context
 
+    def post(self, request, *args, **kwargs):
+        color = request.POST.get("color", "123")
+        response = redirect(request.path)
+        if color:
+            response.set_cookie(
+                key="color",
+                value=color,
+                max_age=60*60*6,
+                httponly=True,
+                samesite="Lax"
+            )
+        return response
 
 def contacts(request):
     my_form = MyForm()
@@ -77,17 +60,24 @@ def is_staff(user):
     return user.is_superuser
 
 
-@login_required
-@user_passes_test(is_staff)
-def products(request):
+@method_decorator(cache_page(60), name="dispatch")
+class ProductsView(ListView):
+    template_name = "victoria/products.html"
+    model = Product
+    context_object_name = "products"
+    paginate_by = 4
+    ordering = ["price"]
 
-    products = Product.objects.all()
-    context = {"products": products, "name": "Daniil"}
-    return render(request, "victoria/products.html", context)
+
+class ProductDetail(DetailView):
+    template_name = "victoria/product_detail.html"
+    model = Product
+    context_object_name = "product"
+    pk_url_kwarg = "id"
 
 
 def products_detail(request, id):
-    for prod in products_list:
+    for prod in Product.objects.all():
         if prod["id"] == id:
             return HttpResponse(
                 f"Ваш товар номер: {prod["id"]} - {prod["title"]} - {prod["description"]} - {prod["price"]}Kc"
@@ -95,19 +85,18 @@ def products_detail(request, id):
     return HttpResponse(f"Товар не найден!")
 
 
-class CreateProduct(View):
-    http_method_names = ["get", "post"]
+class CreateProduct(LoginRequiredMixin, AdminRequirementMixin, CreateView):
+    model = Product
+    template_name = "victoria/create_product.html"
+    success_url = "/"
+    fields = "__all__"
 
-    def get(self, request, *args, **kwargs):
-        form = CreateProductForm()
-        return render(request, "victoria/create_product.html", {"form": form})
 
-    def post(self, request, *args, **kwargs):
-        form = CreateProductForm(request.POST, request.FILES)
-        if form.is_valid():
-            form.save()
-            form = CreateProductForm()
-        return render(request, "victoria/create_product.html", {"form": form})
+class CreateCategory(LoginRequiredMixin, CreateView):
+    model = Category
+    template_name = "victoria/create_product.html"
+    success_url = "/"
+    fields = "__all__"
 
 
 def register(request):
@@ -122,18 +111,7 @@ def register(request):
         return render(request, "victoria/register.html", {"form" : form})
 
 
-def my_login(request):
-    if request.method == "POST":
-        form = LoginForm(request.POST)
-        if form.is_valid():
-            login(request, form.user)
-            return redirect("home_page")
-        return render(request, "victoria/login.html", {"form": form})
-    else:
-        form = LoginForm
-        return render(request, "victoria/login.html", {"form": form})
-
-
-def logout_view(request):
-    logout(request)
-    return redirect("home_page")
+class MyLoginView(LoginView):
+    template_name = "victoria/login.html"
+    redirect_authenticated_user = True
+    next_page = "home_page"

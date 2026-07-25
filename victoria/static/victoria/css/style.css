@@ -19,3 +19,10 @@
   flex-direction: column;
   border: 1px solid rgb(35, 202, 6);
 }
+
+.pagination {
+  display: flex;
+  background-color: azure;
+  gap: 20px;
+  justify-content: center;
+}

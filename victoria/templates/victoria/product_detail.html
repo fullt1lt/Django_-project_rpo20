@@ -1,0 +1,14 @@
+{% extends 'base/base.html' %}
+{% load static %}
+{% block main %}
+<div class="Product_item">
+  <h1>{{product.title}}</h1>
+  <h2>{{product.description}}</h2>
+  <span>{{product.price}}</span>
+  {% if product.image %}
+    <img style="width: 200px; height: 200px" src="{{product.image.url}}" alt="" />
+  {%else%}
+    <img style="width: 200px; height: 200px"src="{% static 'victoria/images/2.jpg' %}"alt=""/>
+  {% endif %}
+</div>
+{%endblock%}
