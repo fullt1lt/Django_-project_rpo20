@@ -1,4 +1,4 @@
-from django.urls import path
+from django.urls import path, include
 from victoria.views import (
     HomePage,
     contacts,
@@ -23,4 +23,6 @@ urlpatterns = [
     path("register/", register, name="register"),
     path("login/", MyLoginView.as_view(), name="login"),
     path("logout/", LogoutView.as_view(next_page="home_page"), name="logout"),
+    # APi routers
+    path("api/", include("victoria.api.urls"))
 ]
